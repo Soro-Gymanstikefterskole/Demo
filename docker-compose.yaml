@@ -1,0 +1,17 @@
+services:
+  app:
+    build: .
+    environment:
+      - DATABASE_URL=postgres://chat:${SERVICE_PASSWORD_POSTGRES}@db:5432/chat
+    depends_on:
+      - db
+  db:
+    image: postgres:17
+    environment:
+      - POSTGRES_USER=chat
+      - POSTGRES_PASSWORD=${SERVICE_PASSWORD_POSTGRES}
+      - POSTGRES_DB=chat
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+volumes:
+  pgdata:
