@@ -147,6 +147,49 @@
       display: grid;
     }
 
+    #billede-vaelger {
+      display: none;
+    }
+
+    #billede-knap {
+      padding: 10px 12px;
+      background: white;
+      color: #333;
+      border: 1px solid #ddd;
+    }
+
+    #billede-preview {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 0 1rem 10px;
+      background: white;
+      color: #444;
+      font-size: 13px;
+    }
+
+    #billede-preview img {
+      width: 48px;
+      height: 48px;
+      object-fit: cover;
+      border-radius: 6px;
+    }
+
+    #fjern-billede {
+      padding: 5px 9px;
+      background: #eee;
+      color: #333;
+    }
+
+    .besked .vedhaeftet-billede {
+      display: block;
+      max-width: 100%;
+      max-height: 320px;
+      margin-top: 6px;
+      border-radius: 8px;
+      object-fit: contain;
+    }
+
     .emoji {
       background: transparent;
       color: inherit;
@@ -209,7 +252,14 @@
         <button class="emoji" type="button">🔥</button>
       </div>
     </div>
+    <input id="billede-vaelger" type="file" accept="image/*" aria-label="Vælg et billede">
+    <button id="billede-knap" type="button" aria-label="Vedhæft billede">📷</button>
     <button onclick="sendBesked()">Send</button>
+  </div>
+  <div id="billede-preview" aria-live="polite">
+    <img id="billede-preview-img" alt="Forhåndsvisning af vedhæftet billede">
+    <span id="billede-navn"></span>
+    <button id="fjern-billede" type="button">Fjern</button>
   </div>
 
 
@@ -229,6 +279,7 @@
 
     // Find chat-elementet i HTML'en
     const chatEl = document.getElementById('chat')
+    let vedhaeftetBillede = ''
 
     // Hent brugernavnet fra input-feltet
     function getBrugernavn() {
@@ -257,7 +308,17 @@
 
       const tekst = document.createElement('div')
       tekst.className = 'tekst'
-      tekst.textContent = m.message
+      const billedMatch = m.message.match(/^\[\[billede:(data:image\/[^;]+;base64,[A-Za-z0-9+/=]+)\]\](?:\n([\s\S]*))?$/)
+      if (billedMatch) {
+        tekst.textContent = billedMatch[2] || ''
+        const billede = document.createElement('img')
+        billede.className = 'vedhaeftet-billede'
+        billede.src = billedMatch[1]
+        billede.alt = 'Vedhæftet billede'
+        tekst.appendChild(billede)
+      } else {
+        tekst.textContent = m.message
+      }
 
       const tid = document.createElement('div')
       tid.className = 'tid'
@@ -288,17 +349,65 @@
       const besked = document.getElementById('besked').value.trim()
       const brugernavn = getBrugernavn()
 
-      if (!besked || !brugernavn) {
-        alert('Udfyld dit navn og skriv en besked')
+      if ((!besked && !vedhaeftetBillede) || !brugernavn) {
+        alert('Udfyld dit navn, og skriv en besked eller vedhæft et billede')
         return
       }
 
       // Send beskeden til serveren – serveren gemmer den og sender den til alle
-      socket.emit('besked', { username: brugernavn, message: besked })
+      const message = vedhaeftetBillede
+        ? `[[billede:${vedhaeftetBillede}]]${besked ? `\n${besked}` : ''}`
+        : besked
+      socket.emit('besked', { username: brugernavn, message })
 
       // Ryd besked-feltet
       document.getElementById('besked').value = ''
+      rydBillede()
     }
+
+    function rydBillede() {
+      vedhaeftetBillede = ''
+      document.getElementById('billede-vaelger').value = ''
+      document.getElementById('billede-preview').style.display = 'none'
+    }
+
+    document.getElementById('billede-knap').addEventListener('click', () => {
+      document.getElementById('billede-vaelger').click()
+    })
+
+    document.getElementById('billede-vaelger').addEventListener('change', (event) => {
+      const file = event.target.files[0]
+      if (!file) return
+      if (!file.type.startsWith('image/')) {
+        alert('Vælg en billedfil')
+        event.target.value = ''
+        return
+      }
+
+      const reader = new FileReader()
+      reader.onload = () => {
+        const image = new Image()
+        image.onload = () => {
+          // Skaler billedet ned, så det kan sendes sikkert gennem chatforbindelsen.
+          const maxSide = 1000
+          const scale = Math.min(1, maxSide / Math.max(image.width, image.height))
+          const canvas = document.createElement('canvas')
+          canvas.width = Math.max(1, Math.round(image.width * scale))
+          canvas.height = Math.max(1, Math.round(image.height * scale))
+          canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height)
+          vedhaeftetBillede = canvas.toDataURL('image/jpeg', 0.78)
+          document.getElementById('billede-preview-img').src = vedhaeftetBillede
+          document.getElementById('billede-navn').textContent = file.name
+          document.getElementById('billede-preview').style.display = 'flex'
+        }
+        image.onerror = () => alert('Billedet kunne ikke åbnes')
+        image.src = reader.result
+      }
+      reader.onerror = () => alert('Billedet kunne ikke læses')
+      reader.readAsDataURL(file)
+    })
+
+    document.getElementById('fjern-billede').addEventListener('click', rydBillede)
 
     // Send med Enter-tasten
     document.getElementById('besked').addEventListener('keydown', (e) => {
