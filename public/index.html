@@ -103,6 +103,61 @@
       font-size: 14px;
     }
 
+    #besked-wrapper {
+      position: relative;
+      flex: 1;
+      display: flex;
+    }
+
+    #besked-wrapper #besked {
+      flex: 1;
+      width: auto;
+    }
+
+    #emoji-knap {
+      width: 42px;
+      padding: 10px 0;
+      background: white;
+      color: #111;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-size: 18px;
+    }
+
+    #emoji-knap:hover {
+      background: #f5f5f5;
+    }
+
+    #emoji-vaelger {
+      display: none;
+      position: absolute;
+      bottom: 52px;
+      right: 0;
+      width: 220px;
+      padding: 8px;
+      background: white;
+      border: 1px solid #ddd;
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+      grid-template-columns: repeat(6, 1fr);
+      gap: 4px;
+    }
+
+    #emoji-vaelger.synlig {
+      display: grid;
+    }
+
+    .emoji {
+      background: transparent;
+      color: inherit;
+      padding: 6px;
+      font-size: 20px;
+    }
+
+    .emoji:hover {
+      background: #eee;
+    }
+
     button {
       background: #4f46e5;
       color: white;
@@ -136,7 +191,24 @@
 
   <div id="form">
     <input id="brugernavn" placeholder="Dit navn" maxlength="20">
-    <input id="besked" placeholder="Skriv en besked..." maxlength="500">
+    <div id="besked-wrapper">
+      <input id="besked" placeholder="Skriv en besked..." maxlength="500">
+      <button id="emoji-knap" type="button" aria-label="Vælg emoji">😊</button>
+      <div id="emoji-vaelger" aria-label="Emoji-vælger">
+        <button class="emoji" type="button">😀</button>
+        <button class="emoji" type="button">😂</button>
+        <button class="emoji" type="button">😍</button>
+        <button class="emoji" type="button">🥳</button>
+        <button class="emoji" type="button">😎</button>
+        <button class="emoji" type="button">😭</button>
+        <button class="emoji" type="button">👍</button>
+        <button class="emoji" type="button">👎</button>
+        <button class="emoji" type="button">👏</button>
+        <button class="emoji" type="button">🙌</button>
+        <button class="emoji" type="button">❤️</button>
+        <button class="emoji" type="button">🔥</button>
+      </div>
+    </div>
     <button onclick="sendBesked()">Send</button>
   </div>
 
@@ -179,11 +251,19 @@
       // Hvis det er min egen besked, tilføj klassen 'min'
       div.className = 'besked' + (m.username === getBrugernavn() ? ' min' : '')
 
-      div.innerHTML = `
-        <div class="navn">${m.username}</div>
-        <div class="tekst">${m.message}</div>
-        <div class="tid">${formatTid(m.created_at)}</div>
-      `
+      const navn = document.createElement('div')
+      navn.className = 'navn'
+      navn.textContent = m.username
+
+      const tekst = document.createElement('div')
+      tekst.className = 'tekst'
+      tekst.textContent = m.message
+
+      const tid = document.createElement('div')
+      tid.className = 'tid'
+      tid.textContent = formatTid(m.created_at)
+
+      div.append(navn, tekst, tid)
 
       chatEl.appendChild(div)
 
@@ -223,6 +303,34 @@
     // Send med Enter-tasten
     document.getElementById('besked').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') sendBesked()
+    })
+
+    const beskedInput = document.getElementById('besked')
+    const emojiVaelger = document.getElementById('emoji-vaelger')
+
+    document.getElementById('emoji-knap').addEventListener('click', () => {
+      emojiVaelger.classList.toggle('synlig')
+    })
+
+    document.querySelectorAll('.emoji').forEach((knap) => {
+      knap.addEventListener('click', () => {
+        const start = beskedInput.selectionStart
+        const end = beskedInput.selectionEnd
+        const tekst = beskedInput.value
+
+        beskedInput.value =
+          tekst.slice(0, start) + knap.textContent + tekst.slice(end)
+        beskedInput.selectionStart = start + knap.textContent.length
+        beskedInput.selectionEnd = start + knap.textContent.length
+        beskedInput.focus()
+        emojiVaelger.classList.remove('synlig')
+      })
+    })
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#emoji-vaelger') && !e.target.closest('#emoji-knap')) {
+        emojiVaelger.classList.remove('synlig')
+      }
     })
 
     // ============================================
